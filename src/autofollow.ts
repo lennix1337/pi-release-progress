@@ -1,5 +1,6 @@
 
 
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
 /** Runs an external command and resolves with stdout; rejects on failure or timeout. Injected so tests never hit git/gh. */
@@ -41,8 +42,11 @@ const CD = new RegExp(String.raw`(?:^|[;&|(]\s*)cd\s+(?:/d\s+)?(${ARG})`, 'g');
 const DASH_C = new RegExp(String.raw`-C\s+(${ARG})`, 'g');
 
 const unquote = (arg: string) => arg.replace(/^(["'])(.*)\1$/, '$2');
-// external: Git Bash expresses Windows drive paths as /c/dir.
-const nativePath = (path: string) => (process.platform === 'win32' ? path.replace(/^\/([a-zA-Z])(?=\/|$)/, '$1:') : path);
+// external: The shell expands ~ and $HOME; Git Bash expresses Windows drive paths as /c/dir.
+const nativePath = (path: string) => {
+  const full = path.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/|\\|$)/, () => homedir());
+  return process.platform === 'win32' ? full.replace(/^\/([a-zA-Z])(?=\/|$)/, '$1:') : full;
+};
 
 /** `{dir}` when `command` pushes (not a dry run or a deletion); undefined otherwise. */
 export function parsePush(command: string, cwd: string): PushCall | undefined {
